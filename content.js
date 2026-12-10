@@ -159,7 +159,6 @@
   }
 
   function render(tree) {
-    const linked = location.hash.match(/^#diff-([0-9a-f]{64})/)?.[1];
     const treeIndex = treeItemsByHash();
     const counts = new Map(groups.map((g) => [g.id, 0]));
     const hiddenPaths = new Set();
@@ -173,7 +172,7 @@
         counts.set(g.id, counts.get(g.id) + 1);
         if (g.hidden) hide = true;
       }
-      if (!hide || hash === linked) continue;
+      if (!hide) continue;
       hiddenPaths.add(path);
       hiddenHashes.add(hash);
       const diff = document.getElementById(`diff-${hash}`);
