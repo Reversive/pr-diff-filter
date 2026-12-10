@@ -10,6 +10,7 @@
   const HIDDEN = 'prdf-hidden';
   const UI_SELECTOR = '#prdf-root, #prdf-counter';
   const TREE_ITEM = 'li[role="treeitem"]';
+  const VIRTUAL_ROW = '[class*="virtualizedDiffRow"]';
 
   let settings = null;
   let groups = [];
@@ -142,6 +143,8 @@
   const isEmpty = (node) => !node.querySelector('[id^="diff-"]') && node.getBoundingClientRect().height === 0;
 
   function fileContainer(diff) {
+    const row = diff.closest(VIRTUAL_ROW);
+    if (row) return row;
     let node = diff;
     for (let parent = node.parentElement; parent && parent !== document.body; parent = node.parentElement) {
       if ([...parent.children].some((child) => child !== node && !isEmpty(child))) break;
