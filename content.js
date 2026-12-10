@@ -139,10 +139,13 @@
     return [...totals].filter(([dir, total]) => hidden.get(dir) === total).map(([dir]) => dir);
   }
 
+  const isEmpty = (node) => !node.querySelector('[id^="diff-"]') && node.getBoundingClientRect().height === 0;
+
   function fileContainer(diff) {
     let node = diff;
-    while (node.parentElement && node.parentElement !== document.body && node.parentElement.childElementCount === 1) {
-      node = node.parentElement;
+    for (let parent = node.parentElement; parent && parent !== document.body; parent = node.parentElement) {
+      if ([...parent.children].some((child) => child !== node && !isEmpty(child))) break;
+      node = parent;
     }
     return node;
   }
