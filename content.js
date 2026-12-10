@@ -19,6 +19,7 @@
   let pathById = new Map();
   let hashes = new Map();
   let misses = new WeakSet();
+  let hiddenHashes = new Set();
 
   const clean = (text) => (text || '').replace(/[‎‏]/g, '').replace(/\s+/g, ' ').trim();
 
@@ -138,10 +139,13 @@
     return [...totals].filter(([dir, total]) => hidden.get(dir) === total).map(([dir]) => dir);
   }
 
+  const isEmpty = (node) => !node.querySelector('[id^="diff-"]') && node.getBoundingClientRect().height === 0;
+
   function fileContainer(diff) {
     let node = diff;
-    while (node.parentElement && node.parentElement !== document.body && node.parentElement.childElementCount === 1) {
-      node = node.parentElement;
+    for (let parent = node.parentElement; parent && parent !== document.body; parent = node.parentElement) {
+      if ([...parent.children].some((child) => child !== node && !isEmpty(child))) break;
+      node = parent;
     }
     return node;
   }
@@ -157,6 +161,7 @@
     const counts = new Map(groups.map((g) => [g.id, 0]));
     const hiddenPaths = new Set();
     const targets = new Set();
+    hiddenHashes = new Set();
 
     for (const [path, hash] of files) {
       let hide = false;
@@ -167,6 +172,7 @@
       }
       if (!hide || hash === linked) continue;
       hiddenPaths.add(path);
+      hiddenHashes.add(hash);
       const diff = document.getElementById(`diff-${hash}`);
       if (diff) targets.add(fileContainer(diff));
       for (const item of treeIndex.get(hash) || []) targets.add(item);
@@ -327,6 +333,7 @@
   }
 
   function leavePage() {
+    hiddenHashes = new Set();
     applyHidden(new Set());
     document.getElementById('prdf-counter')?.remove();
     const root = document.getElementById('prdf-root');
@@ -378,6 +385,13 @@
     schedule();
   });
 
+  function hideKnownDiffs(node) {
+    if (node.nodeType !== Node.ELEMENT_NODE || !hiddenHashes.size) return;
+    for (const diff of [node, ...node.querySelectorAll('[id^="diff-"]')]) {
+      if (DIFF_ID.test(diff.id) && hiddenHashes.has(diff.id.slice('diff-'.length))) fileContainer(diff).classList.add(HIDDEN);
+    }
+  }
+
   // Rescans only when a diff, tree item or counter comes or goes, or when a diff without a known path changes.
   const WATCHED = `[id^="diff-"], ${TREE_ITEM}, [data-filterable-item-text], a[href*="#diff-"], [id^="file-tree-item-diff-"], #files_tab_counter, .Counter, [class*="Counter"]`;
   const WATCHED_TARGET = `${TREE_ITEM}, #files_tab_counter, .Counter, [class*="Counter"]`;
@@ -393,9 +407,10 @@
         if (pathById.has(diff.id)) continue;
         misses.delete(diff);
         changed = true;
-      } else if (!changed) {
-        changed = !!m.target.closest?.(WATCHED_TARGET) || [...m.addedNodes, ...m.removedNodes].some(watched);
+        continue;
       }
+      m.addedNodes.forEach(hideKnownDiffs);
+      if (!changed) changed = !!m.target.closest?.(WATCHED_TARGET) || [...m.addedNodes, ...m.removedNodes].some(watched);
     }
     if (changed) schedule();
   }).observe(document.documentElement, { childList: true, subtree: true });
